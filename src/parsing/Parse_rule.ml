@@ -976,7 +976,7 @@ let parse_product (metadata : J.t option)
           | _ -> `SAST)
       | _ -> `SAST)
 
-let parse_one_rule ~rewrite_rule_ids (i : int) (rule : G.expr) :
+let parse_one_rule ~rewrite_rule_ids (rule_file : Fpath.t option) (i : int) (rule : G.expr) :
     (Rule.t, Rule_error.t) result =
   (* TODO: explain the function arguments of parse_dict_no_env *)
   let/ rd = parse_dict_no_env "rules" rule in
@@ -1025,6 +1025,7 @@ let parse_one_rule ~rewrite_rule_ids (i : int) (rule : G.expr) :
       path = [ string_of_int i; "rules" ];
       options_key;
       options = options_opt;
+      rule_file_path = rule_file;
     }
   in
   let/ mode_opt = take_opt rd env parse_string_wrap "mode" in
@@ -1113,7 +1114,7 @@ let parse_generic_ast ?(error_recovery = false) ?rewrite_rule_ids
     let/ xs =
       rules
       |> List_.mapi (fun i rule ->
-             match parse_one_rule ~rewrite_rule_ids i rule with
+             match parse_one_rule ~rewrite_rule_ids (Some file) i rule with
              | Ok rule -> Ok (Either.Left rule)
              | Error { kind = InvalidRule ((kind, ruleid, _) as err); _ }
                when error_recovery || Rule_error.is_skippable_error kind ->
@@ -1233,6 +1234,7 @@ let parse_xpattern xlang (str, tok) =
       path = [];
       options_key = None;
       options = None;
+      rule_file_path = None;
     }
   in
   Parse_rule_formula.parse_rule_xpattern env (str, tok)

@@ -1,0 +1,7 @@
+rules:
+  - id: simple-list-test
+    message: Found a keyword from the list
+    severity: WARNING
+    languages:
+      - python
+    pattern-regex: 'function\s+({{list:simple_list}})\s*\('

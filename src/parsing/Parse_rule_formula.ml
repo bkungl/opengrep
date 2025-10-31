@@ -25,9 +25,76 @@ module R = Rule
    Compare this to 'let/' which maps an Ok value to a result (Ok or Error).
 
    The point of using 'let+' and 'let/' is that they leave any Error intact,
-   propagating it without us having to worry about it.
+   propagating it without us have to worry about it.
 *)
 let ( let+ ) x f = Result.map f x
+
+(*****************************************************************************)
+(* List substitution *)
+(*****************************************************************************)
+
+(* Substitute {{list:key}} patterns in a string with items from rule-input.yaml.
+ * For example, if rule-input.yaml contains:
+ *   gems:
+ *     - gem1
+ *     - gem2
+ * Then "{{list:gems}}" becomes "gem1|gem2" (with proper escaping).
+ *)
+let substitute_lists (env : env) (pattern : string) : (string, Rule_error.t) result =
+  (* Regular expression to match {{list:key}} *)
+  let list_pattern = Pcre2.regexp "\\{\\{list:([a-zA-Z0-9_-]+)\\}\\}" in
+  
+  (* Find all matches *)
+  let rec process_matches str pos acc =
+    try
+      let result = Pcre2.exec ~pat:list_pattern ~pos str in
+      let full_match_start, full_match_end = Pcre2.get_substring_ofs result 0 in
+      let key = Pcre2.get_substring result 1 in
+      
+      (* Load rule-input.yaml if we haven't already *)
+      let/ rule_input =
+        match env.rule_file_path with
+        | None ->
+            error env.id (Tok.unsafe_fake_tok "")
+              "Cannot use {{list:...}} in patterns without a rule file path"
+        | Some rule_file ->
+            let rule_dir = Fpath.parent rule_file in
+            Parse_rule_input.load_rule_input rule_dir
+            |> Result.map_error (fun msg ->
+                Rule_error.mk_error ~rule_id:env.id
+                  (InvalidRule (InvalidOther msg, env.id, Tok.unsafe_fake_tok "")))
+      in
+      
+      (* Get the list items *)
+      let/ items =
+        match Parse_rule_input.get_list rule_input key with
+        | None ->
+            error env.id (Tok.unsafe_fake_tok "")
+              (Printf.sprintf "List '%s' not found in rule-input.yaml" key)
+        | Some items when items = [] ->
+            error env.id (Tok.unsafe_fake_tok "")
+              (Printf.sprintf "List '%s' in rule-input.yaml is empty" key)
+        | Some items -> Ok items
+      in
+      
+      (* Escape and join items *)
+      let escaped_items = List_.map Parse_rule_input.escape_regex_chars items in
+      let substitution = String.concat "|" escaped_items in
+      
+      (* Build the result with the substitution *)
+      let before = String.sub str pos (full_match_start - pos) in
+      let new_acc = acc ^ before ^ substitution in
+      
+      (* Continue processing *)
+      process_matches str full_match_end new_acc
+    with
+    | Not_found ->
+        (* No more matches, append the rest of the string *)
+        let rest = String.sub str pos (String.length str - pos) in
+        Ok (acc ^ rest)
+  in
+  
+  process_matches pattern 0 ""
 
 (*****************************************************************************)
 (* Focus metavariable *)
@@ -471,14 +538,16 @@ and parse_pair_old env ((key, value) : key * G.expr) :
             as_ = None;
           }
   | "pattern-regex" ->
-      let/ x = parse_string_wrap env key value in
-      let/ regex = parse_regexp env x in
-      let xpat = XP.mk_xpat (Regexp regex) x in
+      let/ original_str, tok = parse_string_wrap env key value in
+      let/ substituted_str = substitute_lists env original_str in
+      let/ regex = parse_regexp env (substituted_str, tok) in
+      let xpat = XP.mk_xpat (Regexp regex) (substituted_str, tok) in
       Ok (R.P xpat |> R.f)
   | "pattern-not-regex" ->
-      let/ x = parse_string_wrap env key value in
-      let/ regex = parse_regexp env x in
-      let xpat = XP.mk_xpat (Regexp regex) x in
+      let/ original_str, tok = parse_string_wrap env key value in
+      let/ substituted_str = substitute_lists env original_str in
+      let/ regex = parse_regexp env (substituted_str, tok) in
+      let xpat = XP.mk_xpat (Regexp regex) (substituted_str, tok) in
       Ok (R.Not (t, R.P xpat |> R.f) |> R.f)
   | "focus-metavariable"
   | "metavariable-analysis"

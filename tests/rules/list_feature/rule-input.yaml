@@ -1,0 +1,14 @@
+# rule-input.yaml
+# This file contains lists that can be referenced in opengrep rules
+# using the {{list:key}} syntax in pattern-regex fields
+
+gems:
+  - monolith-twirp-copilot-organizations
+  - monolith-twirp-copilot-users
+  - monolith-twirp-copilotapi-agents
+  - monolith-twirp-copilotapi-chat
+  - monolith-twirp-copilotapi-code_review
+  - monolith-twirp-copilotapi-core
+  - monolith-twirp-copilotapi-custom_copilots
+  - monolith-twirp-copilotapi-custom_instructions
+  - monolith-twirp-copilotapi-knowledge_bases

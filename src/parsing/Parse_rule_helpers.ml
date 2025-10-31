@@ -41,6 +41,8 @@ type env = {
      of the options section that was parsed as a whole from JSON *)
   options_key : key option;
   options : Rule_options_t.t option;
+  (* file path of the rule file, used to resolve rule-input.yaml *)
+  rule_file_path : Fpath.t option;
 }
 
 (* Parsing generic dictionaries creates a mutable Hashtbl and consumes the

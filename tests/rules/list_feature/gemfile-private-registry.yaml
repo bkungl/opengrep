@@ -1,0 +1,20 @@
+rules:
+  - id: detect-private-gem-without-source
+    message: |
+      Private gem '$1' is not properly sourced from the private registry.
+      All private gems must specify 'source: https://rubygems.pkg.github.com/github'
+      or use 'path:' or 'github:' options.
+    severity: ERROR
+    languages:
+      - ruby
+    pattern-regex: '^(?!\s{2,})gem\s+["\x27]({{list:gems}})["\x27](?!,\s*$)(?!.*source:\s*["\x27]https://rubygems\.pkg\.github\.com/github)(?!.*\bpath:)(?!.*\bgithub:\s*["\x27]github/)'
+    metadata:
+      category: security
+      technology:
+        - ruby
+        - bundler
+      subcategory:
+        - dependency-confusion
+      likelihood: MEDIUM
+      impact: HIGH
+      confidence: MEDIUM
